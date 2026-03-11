@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="波動調整">
+<title>波動修正・調整</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: radial-gradient(ellipse at 20% 50%, #0d0221 0%, #060012 50%, #0a0118 100%); min-height: 100vh; }
+@keyframes twinkle { 0%,100%{opacity:0.1} 50%{opacity:0.9} }
+@keyframes float { 0%{transform:translateY(0) scale(1);opacity:0.8} 100%{transform:translateY(-120px) scale(0);opacity:0} }
+@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+@keyframes rotate { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+@keyframes breathIn { 0%{transform:scale(0.7);opacity:0.4} 100%{transform:scale(1.3);opacity:1} }
+@keyframes breathOut { 0%{transform:scale(1.3);opacity:1} 100%{transform:scale(0.7);opacity:0.4} }
+@keyframes glow { 0%,100%{box-shadow:0 0 20px rgba(196,79,217,0.3)} 50%{box-shadow:0 0 60px rgba(196,79,217,0.8)} }
+@keyframes shimmer { 0%{background-position:200% center} 100%{background-position:-200% center} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:rgba(196,79,217,0.4);border-radius:2px}
+.freq-card:hover { transform: translateY(-3px) !important; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const FREQUENCIES = [
+  { name: "396 Hz", label: "解放・恐れの浄化", color: "#FF6B6B", chakra: "ルート", emoji: "🔴" },
+  { name: "417 Hz", label: "変化・トラウマの修復", color: "#FF9F43", chakra: "仙骨", emoji: "🟠" },
+  { name: "528 Hz", label: "愛・DNA修復・奇跡", color: "#F9CA24", chakra: "太陽神経叢", emoji: "🟡" },
+  { name: "639 Hz", label: "繋がり・関係性の調和", color: "#6AB04C", chakra: "ハート", emoji: "💚" },
+  { name: "741 Hz", label: "覚醒・直感・表現", color: "#22A6B3", chakra: "スロート", emoji: "🔵" },
+  { name: "852 Hz", label: "第三の目・直観力", color: "#4834D4", chakra: "サードアイ", emoji: "🟣" },
+  { name: "963 Hz", label: "神聖な繋がり・覚醒", color: "#C44FD9", chakra: "クラウン", emoji: "✨" },
+];
+
+const INTENTIONS = ["心身の癒し","エネルギーの浄化","魂の調整","波動の上昇","内なる平和","宇宙との同調"];
+
+function App() {
+  const [selectedFreq, setSelectedFreq] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [intention, setIntention] = useState(INTENTIONS[0]);
+  const [timer, setTimer] = useState(0);
+  const [duration, setDuration] = useState(5);
+  const [phase, setPhase] = useState("select");
+  const [breathPhase, setBreathPhase] = useState("in");
+  const [particles, setParticles] = useState([]);
+  const [volume, setVolume] = useState(0.3);
+  const audioCtxRef = useRef(null);
+  const oscillatorRef = useRef(null);
+  const gainRef = useRef(null);
+  const timerRef = useRef(null);
+  const breathRef = useRef(null);
+  const particleRef = useRef(null);
+
+  const stopAudio = useCallback(() => {
+    if (oscillatorRef.current) {
+      try {
+        gainRef.current.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.5);
+        setTimeout(() => { try { oscillatorRef.current?.stop(); } catch {} }, 800);
+      } catch {}
+      oscillatorRef.current = null;
+    }
+  }, []);
+
+  const startSession = useCallback(() => {
+    if (!selectedFreq) return;
+    setPhase("playing"); setIsPlaying(true); setTimer(0);
+    audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtxRef.current.createOscillator();
+    const gain = audioCtxRef.current.createGain();
+    osc.connect(gain); gain.connect(audioCtxRef.current.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(parseInt(selectedFreq.name), audioCtxRef.current.currentTime);
+    gain.gain.setValueAtTime(0, audioCtxRef.current.currentTime);
+    gain.gain.linearRampToValueAtTime(volume, audioCtxRef.current.currentTime + 1.5);
+    osc.start(); oscillatorRef.current = osc; gainRef.current = gain;
+    const total = duration * 60;
+    timerRef.current = setInterval(() => {
+      setTimer(t => {
+        if (t >= total - 1) { clearInterval(timerRef.current); stopAudio(); setIsPlaying(false); setPhase("complete"); return total; }
+        return t + 1;
+      });
+    }, 1000);
+    let bp = "in";
+    breathRef.current = setInterval(() => { bp = bp === "in" ? "hold" : bp === "hold" ? "out" : "in"; setBreathPhase(bp); }, 4000);
+    particleRef.current = setInterval(() => {
+      setParticles(p => [...p.slice(-20), { id: Date.now(), x: Math.random()*100, y: Math.random()*100, size: Math.random()*6+2, opacity: Math.random()*0.6+0.2, duration: Math.random()*4+2 }]);
+    }, 300);
+  }, [selectedFreq, duration, volume, stopAudio]);
+
+  const stopSession = useCallback(() => {
+    clearInterval(timerRef.current); clearInterval(breathRef.current); clearInterval(particleRef.current);
+    stopAudio(); setIsPlaying(false); setPhase("select"); setTimer(0); setParticles([]);
+  }, [stopAudio]);
+
+  useEffect(() => () => { clearInterval(timerRef.current); clearInterval(breathRef.current); clearInterval(particleRef.current); stopAudio(); }, [stopAudio]);
+
+  const formatTime = (s) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+  const progress = timer / (duration * 60);
+
+  return (
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 20% 50%, #0d0221 0%, #060012 50%, #0a0118 100%)",fontFamily:"'Georgia', serif",color:"#e8d5ff",position:"relative",overflow:"hidden"}}>
+      <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:0}}>
+        {Array.from({length:60}).map((_,i)=>(
+          <div key={i} style={{position:"absolute",left:`${Math.random()*100}%`,top:`${Math.random()*100}%`,width:`${Math.random()*2+1}px`,height:`${Math.random()*2+1}px`,borderRadius:"50%",background:"white",opacity:Math.random()*0.7+0.1,animation:`twinkle ${Math.random()*4+2}s ease-in-out infinite`,animationDelay:`${Math.random()*5}s`}}/>
+        ))}
+      </div>
+      {phase==="playing" && particles.map(p=>(
+        <div key={p.id} style={{position:"fixed",left:`${p.x}%`,top:`${p.y}%`,width:`${p.size}px`,height:`${p.size}px`,borderRadius:"50%",background:selectedFreq?.color||"#C44FD9",opacity:p.opacity,filter:"blur(1px)",animation:`float ${p.duration}s ease-out forwards`,pointerEvents:"none",zIndex:1,boxShadow:`0 0 ${p.size*3}px ${selectedFreq?.color||"#C44FD9"}`}}/>
+      ))}
+      <div style={{position:"relative",zIndex:2,maxWidth:700,margin:"0 auto",padding:"30px 20px 60px"}}>
+        <div style={{textAlign:"center",marginBottom:40,animation:"fadeIn 1s ease"}}>
+          <div style={{fontSize:13,letterSpacing:6,color:"#a78bfa",marginBottom:12,textTransform:"uppercase"}}>✦ Vibrational Healing ✦</div>
+          <h1 style={{fontSize:"clamp(28px, 6vw, 46px)",fontWeight:300,margin:0,background:"linear-gradient(135deg, #e8d5ff 0%, #c084fc 40%, #f0abfc 70%, #e8d5ff 100%)",backgroundSize:"200%",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",animation:"shimmer 4s linear infinite",lineHeight:1.2}}>波動修正・調整</h1>
+          <p style={{color:"#7c5cbf",fontSize:14,marginTop:10,letterSpacing:2}}>ソルフェジオ周波数で心身を整える</p>
+        </div>
+
+        {phase==="select" && (
+          <div style={{animation:"fadeIn 0.6s ease"}}>
+            <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:20,padding:"24px",marginBottom:20,backdropFilter:"blur(10px)"}}>
+              <div style={{fontSize:12,letterSpacing:4,color:"#a78bfa",marginBottom:18,textTransform:"uppercase"}}>周波数を選択</div>
+              <div style={{display:"grid",gap:10}}>
+                {FREQUENCIES.map(f=>(
+                  <div key={f.name} className="freq-card" onClick={()=>setSelectedFreq(f)} style={{display:"flex",alignItems:"center",gap:14,padding:"14px 18px",borderRadius:14,cursor:"pointer",border:`1px solid ${selectedFreq?.name===f.name?f.color:"rgba(255,255,255,0.08)"}`,background:selectedFreq?.name===f.name?`linear-gradient(135deg, ${f.color}20, ${f.color}08)`:"rgba(255,255,255,0.02)",transition:"all 0.3s ease",transform:"translateY(0)",boxShadow:selectedFreq?.name===f.name?`0 0 20px ${f.color}30`:"none"}}>
+                    <div style={{width:36,height:36,borderRadius:"50%",background:`radial-gradient(circle, ${f.color}60, ${f.color}20)`,border:`2px solid ${f.color}80`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}>{f.emoji}</div>
+                    <div style={{flex:1}}>
+                      <div style={{fontWeight:600,fontSize:15,color:f.color}}>{f.name}</div>
+                      <div style={{fontSize:12,color:"#9575cd",marginTop:2}}>{f.label}</div>
+                    </div>
+                    <div style={{fontSize:11,color:"#6d4c9a",textAlign:"right"}}>{f.chakra}<br/>チャクラ</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20}}>
+              <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:16,padding:20,backdropFilter:"blur(10px)"}}>
+                <div style={{fontSize:11,letterSpacing:3,color:"#a78bfa",marginBottom:14,textTransform:"uppercase"}}>インテンション</div>
+                {INTENTIONS.map(i=>(
+                  <div key={i} onClick={()=>setIntention(i)} style={{padding:"8px 12px",borderRadius:8,marginBottom:6,cursor:"pointer",fontSize:13,background:intention===i?"rgba(196,79,217,0.2)":"transparent",border:`1px solid ${intention===i?"rgba(196,79,217,0.5)":"transparent"}`,color:intention===i?"#e8d5ff":"#7c5cbf",transition:"all 0.2s"}}>{i}</div>
+                ))}
+              </div>
+              <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:16,padding:20,backdropFilter:"blur(10px)"}}>
+                <div style={{fontSize:11,letterSpacing:3,color:"#a78bfa",marginBottom:14,textTransform:"uppercase"}}>セッション時間</div>
+                {[3,5,10,15,20].map(d=>(
+                  <div key={d} onClick={()=>setDuration(d)} style={{padding:"8px 12px",borderRadius:8,marginBottom:6,cursor:"pointer",fontSize:13,background:duration===d?"rgba(196,79,217,0.2)":"transparent",border:`1px solid ${duration===d?"rgba(196,79,217,0.5)":"transparent"}`,color:duration===d?"#e8d5ff":"#7c5cbf",transition:"all 0.2s"}}>{d} 分</div>
+                ))}
+                <div style={{marginTop:16}}>
+                  <div style={{fontSize:11,color:"#6d4c9a",marginBottom:8}}>音量</div>
+                  <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>setVolume(parseFloat(e.target.value))} style={{width:"100%",accentColor:"#c084fc"}}/>
+                </div>
+              </div>
+            </div>
+            <button onClick={startSession} disabled={!selectedFreq} style={{width:"100%",padding:"20px",border:"none",cursor:selectedFreq?"pointer":"not-allowed",borderRadius:16,fontSize:18,letterSpacing:3,background:selectedFreq?`linear-gradient(135deg, ${selectedFreq.color}80, ${selectedFreq.color}40)`:"rgba(255,255,255,0.05)",color:selectedFreq?"#fff":"#555",fontFamily:"'Georgia', serif",animation:selectedFreq?"glow 2s ease-in-out infinite":"none",transition:"all 0.3s",border:`1px solid ${selectedFreq?selectedFreq.color+"60":"rgba(255,255,255,0.1)"}`}}>
+              {selectedFreq?"✦ セッション開始 ✦":"周波数を選んでください"}
+            </button>
+          </div>
+        )}
+
+        {phase==="playing" && selectedFreq && (
+          <div style={{animation:"fadeIn 0.8s ease",textAlign:"center"}}>
+            <div style={{position:"relative",margin:"20px auto 30px",width:260,height:260}}>
+              {[1,2,3].map(i=>(
+                <div key={i} style={{position:"absolute",inset:`${(i-1)*20}px`,borderRadius:"50%",border:`1px solid ${selectedFreq.color}${Math.floor((1/i)*40).toString(16).padStart(2,"0")}`,animation:`rotate ${3+i*2}s linear infinite ${i%2?"":"reverse"}`}}/>
+              ))}
+              <div style={{position:"absolute",inset:30,borderRadius:"50%",background:`radial-gradient(circle at 40% 35%, ${selectedFreq.color}90, ${selectedFreq.color}20 60%, transparent)`,boxShadow:`0 0 60px ${selectedFreq.color}60, inset 0 0 40px ${selectedFreq.color}30`,animation:breathPhase==="in"?"breathIn 4s ease forwards":breathPhase==="out"?"breathOut 4s ease forwards":"pulse 1s ease-in-out infinite"}}/>
+              <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}>
+                <div style={{fontSize:28,fontWeight:700,color:selectedFreq.color,textShadow:`0 0 20px ${selectedFreq.color}`}}>{selectedFreq.name}</div>
+                <div style={{fontSize:13,color:"#c084fc",marginTop:6}}>{breathPhase==="in"?"吸う":breathPhase==="hold"?"保つ":"吐く"}</div>
+              </div>
+            </div>
+            <div style={{marginBottom:24}}>
+              <div style={{fontSize:15,color:selectedFreq.color,marginBottom:6}}>{selectedFreq.label}</div>
+              <div style={{fontSize:13,color:"#7c5cbf"}}>インテンション: {intention}</div>
+            </div>
+            <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(196,79,217,0.2)",borderRadius:16,padding:"20px 30px",marginBottom:20,display:"inline-block"}}>
+              <div style={{fontSize:42,fontWeight:300,letterSpacing:4,color:"#e8d5ff"}}>{formatTime(timer)}</div>
+              <div style={{fontSize:12,color:"#6d4c9a",marginTop:4}}>/ {duration}:00</div>
+              <div style={{marginTop:14,width:200,height:3,background:"rgba(255,255,255,0.1)",borderRadius:2,overflow:"hidden"}}>
+                <div style={{height:"100%",width:`${progress*100}%`,background:`linear-gradient(90deg, ${selectedFreq.color}, #f0abfc)`,borderRadius:2,transition:"width 1s linear"}}/>
+              </div>
+            </div>
+            <br/>
+            <button onClick={stopSession} style={{padding:"14px 36px",border:"1px solid rgba(255,255,255,0.15)",borderRadius:30,background:"rgba(255,255,255,0.05)",color:"#a78bfa",cursor:"pointer",fontSize:14,letterSpacing:2,fontFamily:"'Georgia', serif",transition:"all 0.3s"}}>✦ セッションを終了</button>
+          </div>
+        )}
+
+        {phase==="complete" && (
+          <div style={{textAlign:"center",animation:"fadeIn 1s ease",padding:"40px 20px"}}>
+            <div style={{fontSize:64,marginBottom:20}}>✨</div>
+            <h2 style={{fontSize:28,fontWeight:300,color:"#e8d5ff",marginBottom:16}}>セッション完了</h2>
+            <p style={{color:"#9575cd",marginBottom:8}}>{selectedFreq?.name} • {duration}分間</p>
+            <p style={{color:"#7c5cbf",fontSize:14,marginBottom:40}}>インテンション「{intention}」で波動が整いました</p>
+            <div style={{background:"rgba(196,79,217,0.1)",border:"1px solid rgba(196,79,217,0.3)",borderRadius:16,padding:24,marginBottom:30,maxWidth:380,margin:"0 auto 30px"}}>
+              <p style={{fontSize:15,lineHeight:1.8,color:"#c084fc",fontStyle:"italic"}}>あなたの波動は今、宇宙と共鳴しています。<br/>この静けさの中に留まり、<br/>内なる光を感じてください。</p>
+            </div>
+            <button onClick={()=>{setPhase("select");setTimer(0);setParticles([]);}} style={{padding:"16px 40px",border:"1px solid rgba(196,79,217,0.4)",borderRadius:30,background:"rgba(196,79,217,0.15)",color:"#e8d5ff",cursor:"pointer",fontSize:16,letterSpacing:3,fontFamily:"'Georgia', serif",animation:"glow 2s ease-in-out infinite"}}>✦ 再び整える</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
